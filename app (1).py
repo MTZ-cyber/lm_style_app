@@ -4,6 +4,11 @@ import audio_overview, briefing, chat, core, faq, flashcards, mindmap, quiz, stu
 
 st.set_page_config(page_title="StudyLM", page_icon="📚", layout="wide")
 
+@st.cache_data(show_spinner="Fetching page…", ttl=3600)
+def fetch_cached(u):
+    return core.fetch_url(u)
+
+
 MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-120b", "openai/gpt-oss-20b"]
 
 try:
@@ -29,28 +34,36 @@ with st.sidebar:
     st.divider()
     st.subheader("Sources")
     files = st.file_uploader("Upload files", type=["pdf", "docx", "txt", "md"], accept_multiple_files=True)
-    url = st.text_input("Web page URL")
-    pasted = st.text_area("Or paste text", height=120)
-    if st.button("Load sources", type="primary"):
-        parts = [f"## {f.name}\n" + core.extract_text(f.name, f.read()) for f in files or []]
-        if url.strip():
-            try:
-                parts.append(f"## {url}\n" + core.fetch_url(url.strip()))
-            except Exception as e:
-                st.error(f"Could not fetch URL: {e}")
-        if pasted.strip():
-            parts.append(pasted)
-        full = "\n\n".join(parts)
-        if not full.strip():
-            st.warning("Nothing to load.")
-        else:
-            st.session_state.src = core.clip(full, max_chars)
-            st.session_state.out = {}
-            st.session_state.chat = []
-            if len(full) > max_chars:
-                st.info(f"Sources were long; using the first {max_chars:,} characters.")
-    if st.session_state.get("src"):
-        st.success(f"Loaded {len(st.session_state.src):,} characters")
+    url = st.text_input("Web page URL", help="Press Enter after pasting the link")
+    pasted = st.text_area("Or paste text", height=120, help="Click outside the box (or Ctrl+Enter) to apply")
+
+    # Sources load automatically: no button needed, and uploads + URL + pasted text can be combined.
+    parts, errors = [], []
+    for f in files or []:
+        try:
+            parts.append(f"## {f.name}\n" + core.extract_text(f.name, f.getvalue()))
+        except Exception as e:
+            errors.append(f"{f.name}: {e}")
+    if url.strip():
+        try:
+            parts.append(f"## {url.strip()}\n" + fetch_cached(url.strip()))
+        except Exception as e:
+            errors.append(f"URL: {e}")
+    if pasted.strip():
+        parts.append("## Pasted text\n" + pasted)
+    for e in errors:
+        st.error(e)
+
+    full = "\n\n".join(parts)
+    new_src = core.clip(full, max_chars) if full.strip() else None
+    if new_src != st.session_state.get("src"):  # sources changed -> reset generated content
+        st.session_state.src = new_src
+        st.session_state.out = {}
+        st.session_state.chat = []
+    if new_src:
+        st.success(f"Loaded {len(new_src):,} characters from {len(parts)} source(s)")
+        if len(full) > max_chars:
+            st.info(f"Source is long; using the first {max_chars:,} characters.")
 
 # ---------------- Main ----------------
 st.header("Your notebook")
