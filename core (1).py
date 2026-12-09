@@ -105,3 +105,4 @@ def generate_once(st, out: dict, name: str, fn, *args, client=None, src=None):
             except Exception as e:
                 st.error(f"Failed: {e}")
     return out.get(name)
+ 
