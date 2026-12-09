@@ -30,3 +30,4 @@ def render(st, client, src, out):
     with st.expander("Transcript"):
         for l in lines:
             st.markdown(f"**{l['speaker']}:** {l['text']}")
+ 
