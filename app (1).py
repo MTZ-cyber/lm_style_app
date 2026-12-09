@@ -1,3 +1,5 @@
+import re
+
 import streamlit as st
 
 import audio_overview, briefing, chat, core, faq, flashcards, mindmap, quiz, study_guide, video_overview
@@ -55,7 +57,7 @@ with st.sidebar:
         st.error(e)
 
     full = "\n\n".join(parts)
-    new_src = core.clip(full, max_chars) if full.strip() else None
+    new_src = re.sub(r"[ \t]+", " ", full).strip()[:max_chars] if full.strip() else None
     if new_src != st.session_state.get("src"):  # sources changed -> reset generated content
         st.session_state.src = new_src
         st.session_state.out = {}
